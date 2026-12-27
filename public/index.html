@@ -1,0 +1,46 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DeliveryFlow</title>
+<style>
+*{box-sizing:border-box}body{margin:0;display:flex;min-height:100vh;font:14px/1.45 system-ui,sans-serif;background:#f4f3fd;color:#1c1a4a}
+button,input,select{font:inherit;color:inherit;border:1px solid #e4e2f5;background:#fff;border-radius:10px;padding:9px 14px;outline-color:#5b3fe0}button{cursor:pointer}.go{background:#5b3fe0;border-color:#5b3fe0;color:#fff}
+nav{width:210px;background:#1d1747;color:#d9d6f5;padding:20px 12px;display:flex;flex-direction:column;gap:8px}nav h2{color:#fff;margin:0 8px;font-size:19px}nav small{margin:0 8px 14px;opacity:.7}nav button{background:none;border:0;text-align:left;color:inherit}nav button:hover,nav .go{background:#5b3fe0;color:#fff}
+.wrap{flex:1;min-width:0;padding:16px;display:flex;flex-direction:column;gap:12px}.box{background:#fff;border:1px solid #e8e6f7;border-radius:14px;padding:14px;box-shadow:0 3px 12px #2a1f7a0a}
+#search{max-width:480px}#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}#stats div{display:flex;gap:12px;align-items:center}#stats i{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-style:normal;background:#ece9ff}#stats b{display:block;font-size:24px}
+main{display:grid;grid-template-columns:290px minmax(0,1fr) 240px;gap:12px}#tabs{display:flex;gap:4px;margin:8px 0}#tabs button{border:0;padding:6px 8px;border-bottom:2px solid transparent;border-radius:0}#tabs .on{color:#5b3fe0;border-color:#5b3fe0;font-weight:700}
+#list{height:400px;overflow:auto}#list>div{padding:10px;border-left:3px solid transparent;border-bottom:1px solid #eeecfa;cursor:pointer}#list>.on{background:#ece9ff;border-left-color:#5b3fe0}#list:empty::after{content:'No shipments here';color:#8a87ad}
+em{float:right;font-style:normal;font-size:11px;font-weight:700;border-radius:20px;padding:2px 9px;background:#ffe9d6;color:#c4600a}em.resolved{background:#d9f7e8;color:#0b8a5c}em.handoff,em.human,em.closed,em.opted_out{background:#ffe0e3;color:#d02b3f}
+#chat{height:380px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:10px 0}.m{max-width:75%;padding:10px 14px;border-radius:14px;background:#f1f0f9;white-space:pre-wrap}.m small{display:block;font-size:11px;opacity:.6}.customer{align-self:flex-end;background:#dcd6ff}.system{align-self:center;background:#e4f8ee;font-size:12px}
+form{display:flex;gap:8px}#text{flex:1;min-width:0}dl{display:grid;grid-template-columns:auto 1fr;gap:8px 12px}dt{color:#8a87ad}dd{margin:0;text-align:right}#side button{width:100%;margin-top:8px}
+#flow{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;font-size:12px}#flow span{display:grid;place-items:center;width:38px;height:38px;margin:0 auto 6px;border-radius:50%;background:#eceaf6;font-weight:700}#flow .done span{background:#12a36d;color:#fff}
+@media(max-width:1000px){main{grid-template-columns:1fr}nav{display:none}}
+</style>
+<nav><h2>📦 DeliveryFlow</h2><small>Resolve. Deliver. Retain.</small><button class="go">🏠 Dashboard</button><button id="load">📥 Load 5 NDRs</button><button id="link">💬 Customer chat</button><button id="chaos">⚡ Chaos test</button></nav>
+<div class="wrap"><input id="search" placeholder="🔍 Search by AWB or customer name">
+<section id="stats"></section>
+<main><section class="box"><b>NDR Orders</b><div id="tabs"></div><div id="list"></div></section>
+<section class="box"><b id="title">Select a shipment</b><div id="chat"></div><form id="form"><select id="as"><option value="customer">Customer</option><option value="agent">Ops</option></select><input id="text" placeholder="Type a message…" autocomplete="off"><button class="go">➤</button></form></section>
+<section class="box" id="side"><b>Order Details</b><dl id="info"></dl><button id="take" class="go">🙋 Take over</button><button id="open">Open customer chat ↗</button></section></main>
+<section class="box"><b>Delivery Workflow</b><div id="flow"></div></section></div>
+<script>
+const $=id=>document.getElementById(id);let token=sessionStorage.t||prompt('Admin token'),data={list:[],metrics:{}},sel,tab='All',last='';sessionStorage.t=token;
+async function api(path,body){const r=await fetch('/api/ops'+path,{method:body?'POST':'GET',headers:{'x-admin-token':token},body:body&&JSON.stringify(body)});const j=await r.json();if(!r.ok){if(r.status===401)delete sessionStorage.t;throw Error(j.error)}return j}
+const el=(tag,cls,...kids)=>{const e=document.createElement(tag);e.className=cls;e.append(...kids);return e};
+const TABS={All:()=>true,Pending:c=>c.status==='open',Resolved:c=>c.status==='resolved',Attention:c=>!['open','resolved'].includes(c.status)};
+const words=s=>String(s||'').replaceAll('_',' ').toLowerCase();
+function draw(){const m=data.metrics,L=data.list;
+$('stats').replaceChildren(...[['📦',L.length,'Total NDRs'],['✅',m.resolved||0,'Resolved'],['🕒',L.filter(TABS.Pending).length,'Pending'],['⚠️',L.filter(TABS.Attention).length,'Need attention'],['📈',(m.rescuedPct||0)+'%','Rescued'],['💰','₹'+(m.saved||0),'Saved (est.)'],['⏱️',(m.avgSec||0)+'s','Avg resolve'],['🤖','₹'+(m.costPerRescue||0),'LLM cost / rescue (est.)']].map(([i,v,k])=>el('div','box',el('i','',i),el('span','',el('b','',v),k))));
+$('tabs').replaceChildren(...Object.keys(TABS).map(k=>{const b=el('button',k===tab?'on':'',`${k} (${L.filter(TABS[k]).length})`);b.onclick=()=>{tab=k;draw()};return b}));
+const q=$('search').value.toLowerCase();
+$('list').replaceChildren(...L.filter(TABS[tab]).filter(c=>(c.awb+c.name).toLowerCase().includes(q)).map(c=>{const d=el('div',c.id===sel?'on':'',el('em',c.status,words(c.status)),el('b','',c.awb),el('br',''),c.name+' · '+(c.brand||''),el('br',''),el('small','',words(c.reason)));d.onclick=()=>{sel=c.id;draw()};return d}));
+const c=L.find(c=>c.id===sel);
+$('flow').replaceChildren(...['Delivery failed','NDR in TMS','Message sent','Customer replied','TMS updated'].map((t,i)=>{const done=c&&(i<3||(i===3&&c.events.some(e=>e.from==='customer'))||(i===4&&c.outcome));return el('div',done?'done':'',el('span','',done?'✓':i+1),t)}));
+if(!c)return;$('title').textContent=`${c.awb} · ${c.name} · ${c.phone}`;
+$('info').replaceChildren(...[['Brand',c.brand],['City',c.city],['Reason',words(c.reason)],['Courier note',c.remark],['Attempt',c.attempt],['COD','₹'+(c.amount??0)],['Status',words(c.status)],['Outcome',c.outcome||'–']].flatMap(([k,v])=>[el('dt','',k),el('dd','',v??'–')]));
+$('chat').replaceChildren(...c.events.map(e=>el('div','m '+e.from,(e.from==='agent'?'🤖 ':e.from==='ops'?'Ops: ':'')+e.text+(e.why?`\nWhy: ${e.why}\n${JSON.stringify(e.body)}`:''),el('small','',new Date(e.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})))));$('chat').scrollTop=1e6}
+async function refresh(){data=await api('');const n=JSON.stringify(data);if(n!==last){last=n;draw()}}
+const run=f=>async e=>{e.preventDefault();try{await f();await refresh()}catch(x){alert(x.message)}};
+const chat=()=>sel?window.open('/chat?id='+sel):alert('Select a shipment first');$('link').onclick=$('open').onclick=chat;
+$('load').onclick=run(()=>api('/load',{limit:5}));$('chaos').onclick=run(async()=>{await api('/chaos',{});alert('The next TMS write will lose its response.')});
+$('take').onclick=run(async()=>{if(sel)await api(`/${sel}/takeover`,{})});
+$('form').onsubmit=run(async()=>{const t=$('text').value.trim();if(!sel||!t)return;await api(`/${sel}/${$('as').value}`,{text:t});$('text').value=''});
+$('search').oninput=draw;draw();refresh().catch(x=>alert(x.message));setInterval(()=>refresh().catch(()=>{}),5000);
+</script>

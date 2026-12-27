@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delivery chat</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;max-width:480px;margin-inline:auto;font:15px/1.4 system-ui,sans-serif;background:#efe7de;color:#111b21}
+header{background:#075e54;color:#fff;padding:12px 16px;font-weight:600}header small{display:block;font-weight:400;opacity:.8}
+#box{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
+.m{max-width:80%;padding:7px 10px;border-radius:10px;background:#fff;box-shadow:0 1px 1px #0002;white-space:pre-wrap}.customer{align-self:flex-end;background:#d9fdd3}
+.m small{display:block;text-align:right;color:#667781;font-size:11px}
+form{display:flex;gap:8px;padding:10px;background:#f0f2f5}input{flex:1;min-width:0;border:0;border-radius:22px;padding:11px 16px;font:inherit}button{border:0;border-radius:50%;width:44px;background:#00a884;color:#fff;font-size:18px;cursor:pointer}
+</style>
+<header><span id="brand">Delivery update</span><small>Automated delivery assistant · send STOP to opt out</small></header>
+<div id="box"></div><form id="f"><input id="t" placeholder="Message" autocomplete="off"><button aria-label="Send">➤</button></form>
+<script>
+const id=new URLSearchParams(location.search).get('id'),$=i=>document.getElementById(i);let count=0;
+async function call(body){const r=await fetch('/api/chat/'+encodeURIComponent(id),body?{method:'POST',body:JSON.stringify(body)}:{});const j=await r.json();if(!r.ok)throw Error(j.error);draw(j)}
+function draw(j){$('brand').textContent=j.brand||'Delivery update';if(j.messages.length===count)return;count=j.messages.length;
+$('box').replaceChildren(...j.messages.map(m=>{const d=document.createElement('div');d.className='m '+m.from;d.textContent=m.text;const s=document.createElement('small');s.textContent=new Date(m.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});d.append(s);return d}));$('box').scrollTop=1e6}
+$('f').onsubmit=async e=>{e.preventDefault();const text=$('t').value.trim();if(!text)return;$('t').value='';try{await call({text})}catch(x){alert(x.message);$('t').value=text}};
+call().catch(x=>alert(x.message));setInterval(()=>call().catch(()=>{}),4000);
+</script>

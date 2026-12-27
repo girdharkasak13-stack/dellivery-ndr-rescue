@@ -1,0 +1,1 @@
+{"name":"dellivery-ndr","type":"module","private":true,"scripts":{"test":"node --test","start":"node --env-file-if-exists=.env server/index.js","chat":"node --env-file=.env eval/chat.js"},"engines":{"node":">=22"}}
