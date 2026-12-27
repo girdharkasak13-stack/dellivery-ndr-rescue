@@ -28,3 +28,4 @@ Real WhatsApp numbers, voice calls, refunds or discounts, per-brand configuratio
 
 ## Known limitations
 State is in memory, so a restart loses conversations. STOP is remembered only until restart. Rules were tuned on the 300 samples, so accuracy on new phrasing will be lower.
+Auto polling loads at most 50 shipments, so the 30-minute reach target is not met yet. Production needs a database and a job queue.
